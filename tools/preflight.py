@@ -21,6 +21,7 @@ main = read("app/src/main/java/id/ac/uns/soilintellisense/MainActivity.kt")
 db = read("app/src/main/java/id/ac/uns/soilintellisense/SoilIntelliSenseLocalDb.kt")
 seed = read("app/src/main/java/id/ac/uns/soilintellisense/CropReferenceSeed.kt")
 science = read("app/src/main/java/id/ac/uns/soilintellisense/SoilScience.kt")
+suitability = read("app/src/main/java/id/ac/uns/soilintellisense/CropSuitability.kt")
 workflow = read(".github/workflows/build-apk.yml")
 checks = {
     "new branded native application id": 'applicationId = "id.ac.uns.soilintellisense.agro"' in gradle,
@@ -28,7 +29,7 @@ checks = {
     "compile SDK 35": re.search(r"compileSdk\s*=\s*35\b", gradle) is not None,
     "min SDK 23": re.search(r"minSdk\s*=\s*23\b", gradle) is not None,
     "Java 17": "JavaVersion.VERSION_17" in gradle and 'jvmTarget = "17"' in gradle,
-    "Android Agro version 1.0.2": 'versionName = "1.0.2"' in gradle and "versionCode = 3" in gradle,
+    "Android Agro version 1.0.3": 'versionName = "1.0.3"' in gradle and "versionCode = 4" in gradle,
     "native CH34x serial session": (ROOT / "app/src/main/java/id/ac/uns/soilintellisense/Ch34xSerialSession.kt").is_file() and "Ch34xSerialSession.open" in main,
     "USB serial library dependency pinned": 'com.github.mik3y:usb-serial-for-android:3.12.0' in gradle and "https://jitpack.io" in read("settings.gradle.kts"),
     "CH34x driver selected through default prober": "UsbSerialProber.getDefaultProber().probeDevice(device)" in read("app/src/main/java/id/ac/uns/soilintellisense/Ch34xSerialSession.kt"),
@@ -96,7 +97,7 @@ checks = {
     "saved measurement detail shows all sensor-only fields": all(x in main for x in ['parameterRow(saved, "Suhu tanah"', 'parameterRow(saved, "Kelembapan tanah"', 'parameterRow(saved, "Fertility meter"']),
     "USB calibration test is wired into build workflow": 'bash tools/test_sensor_calibration_math.sh' in workflow and (ROOT / 'tools/test_sensor_calibration_math.sh').is_file(),
     "SQLite schema v7 preserves old records, saved reports and adds planting geometry": 'DB_VERSION = 7' in db and 'row_spacing_m REAL NOT NULL DEFAULT 0' in db and 'establishment_pct REAL NOT NULL DEFAULT 90' in db and 'if (oldVersion < 7)' in db and 'CREATE TABLE IF NOT EXISTS saved_reports' in db and 'if (oldVersion < 6) createSavedReportsTable(db)' in db and 'CropReferenceSeed.createTables(db)' in db and 'CropReferenceSeed.seed(db)' in db and 'safeAddColumn(db, TABLE_READINGS, "fertility REAL")' in db and 'safeAddColumn(db, TABLE_READINGS, "raw_frame TEXT")' in db and 'UPDATE calibration SET slope=' in db,
-    "build artifact path present": 'Soil-IntelliSense Agro Android v1.0.2.apk' in workflow,
+    "build artifact path present": 'Soil-IntelliSense Agro Android v1.0.3.apk' in workflow,
     "no Internet permission": 'android.permission.INTERNET' not in manifest,
     "no WebView dependency": "android.webkit" not in main and "androidx.webkit" not in gradle,
     "no PWA or gateway folders": not any((ROOT / name).exists() for name in ["pwa-local-only", "local-gateway", "esp32_gateway"]),
@@ -129,7 +130,12 @@ checks = {
     "local reminder scheduling and cancellation": "SoilReminderScheduler.schedule(this" in main and "SoilReminderScheduler.cancel(this)" in main and "Buat Pengingat dari Jadwal Rekomendasi" in main,
     "reminders rescheduled after device reboot": "SoilReminderBootReceiver" in manifest and "restoreAfterBoot" in read("app/src/main/java/id/ac/uns/soilintellisense/SoilReminder.kt"),
     "Android 13 notification permission declared": "android.permission.POST_NOTIFICATIONS" in manifest,
-    "current app version consistent across splash drawer and about": all(x in main for x in ["v1.0.2 · Native Android", "Native Android · v1.0.2", "Soil-IntelliSense Agro v1.0.2 · Native Android"]),
+    "current app version consistent across splash drawer and about": all(x in main for x in ["v1.0.3 · Native Android", "Native Android · v1.0.3", "Soil-IntelliSense Agro v1.0.3 · Native Android"]),
+    "eight-parameter suitability engine exists": all(x in suitability for x in ["data class Assessment", "fun assess(", "Sangat sesuai", "Sesuai marginal", "Fertility Index", "faktor pembatas maksimum"]),
+    "suitability card is additive on analysis and detail screens": main.count("addSuitabilityCard(body, farm, reading)") == 2,
+    "suitability included in generated PDF": all(x in main for x in ["Kelas kesesuaian komoditas (delapan parameter sensor)", "CropSuitability.assess(farm, reading, db)"]),
+    "fertilizer recommendation engine remains separate": "val rec=SoilScience.recommendation(farm,reading,db)" in main and "fun recommendation(" in science,
+    "suitability regression test wired into CI": "bash tools/test_crop_suitability.sh" in workflow and (ROOT / "tools/test_crop_suitability.sh").is_file(),
     "first-use guide is shown only once and offers clear workflow": all(x in main for x in ["first_use_guide_seen", "showFirstUseGuide()", "1. Buat profil lahan", "2. Ukur kondisi tanah", "3. Periksa hasil dan rekomendasi"]),
     "history supports farm and date range filters": all(x in main for x in ["historyFarmFilterId", "historyFromDay", "historyToDay", "showDayPicker(historyFromDay)", "Reset semua filter"]),
     "chart supports parameter and date filters": all(x in main for x in ["chartParameterFilter", "chartFromDay", "chartToDay", "Semua 8 parameter", "SoilEightParameterChart(this, readings, chartParameterFilter)"]),

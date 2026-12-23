@@ -53,7 +53,7 @@ object LocalDatabaseBackup {
                 .put("formatVersion", 1)
                 .put("databaseSchemaVersion", 7)
                 .put("application", "Soil-IntelliSense Agro")
-                .put("applicationVersion", "1.0.2")
+                .put("applicationVersion", "1.0.3")
                 .put("createdAt", System.currentTimeMillis())
                 .put("databaseSha256", digest)
                 .put("savedReports", savedReports)

@@ -1,4 +1,8 @@
-# Soil-IntelliSense Agro v1.0.2 — Android Native
+## Perubahan Agro 1.0.3 — Kelas kesesuaian komoditas dari delapan parameter sensor
+
+Lihat `RELEASE_NOTES_v1.0.3_AGRO_ID.md` dan `docs/CROP_SUITABILITY_EIGHT_SENSOR_PARAMETERS_ID.md`. Fitur ini ditambahkan ke Analisis, Detail, dan PDF tanpa mengganti rekomendasi SOP.
+
+# Soil-IntelliSense Agro v1.0.3 — Android Native
 
 Aplikasi Android terpisah untuk pemantauan kondisi tanah, interpretasi kesuburan, rekomendasi pemupukan, dan perhitungan populasi tanaman pangan serta hortikultura.
 
@@ -6,7 +10,7 @@ Aplikasi Android terpisah untuk pemantauan kondisi tanah, interpretasi kesuburan
 - Nama aplikasi Android: **Soil-IntelliSense Agro**
 - Application ID: `id.ac.uns.soilintellisense.agro`
 - Kotlin/Android namespace: `id.ac.uns.soilintellisense` (dipertahankan agar source native kompatibel tanpa pemindahan package yang tidak diperlukan)
-- VersionName: `1.0.2`
+- VersionName: `1.0.3`
 - VersionCode: `1`
 - Database lokal: `soil_intellisense_agro.db`
 - Format backup: `soil-intellisense-agro-backup` (terpisah dari Estate)
@@ -27,10 +31,10 @@ Katalog mencakup tanaman perkebunan yang sudah berada pada baseline, kelompok pa
 
 ## Cara membuat repository GitHub Agro
 1. Buat **repository GitHub baru** khusus Agro, misalnya `Soil-IntelliSense-Agro`; jangan gunakan repository Estate.
-2. Ekstrak ZIP Full Source v1.0.2 lalu unggah seluruh isi folder ke root repository baru tersebut.
+2. Ekstrak ZIP Full Source v1.0.3 lalu unggah seluruh isi folder ke root repository baru tersebut.
 3. Commit dan push ke branch `main` repository Agro.
-4. Buka tab **Actions** dan jalankan workflow **Build Soil-IntelliSense Agro Android v1.0.2**.
-5. Jika workflow berhasil, unduh artifact `Soil-IntelliSense-Agro-Android-v1.0.2`.
+4. Buka tab **Actions** dan jalankan workflow **Build Soil-IntelliSense Agro Android v1.0.3**.
+5. Jika workflow berhasil, unduh artifact `Soil-IntelliSense-Agro-Android-v1.0.3`.
 
 GitHub Overlay tersedia untuk repository Agro yang sudah memiliki struktur baseline native v1.6.2. Jangan menimpa repository Estate dengan overlay ini.
 

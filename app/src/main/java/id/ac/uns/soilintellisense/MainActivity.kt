@@ -297,7 +297,7 @@ class MainActivity : AppCompatActivity() {
         splash.addView(label("Pangan & Hortikultura", 15f, 0xFFE5F5E9.toInt(), false).apply { gravity = Gravity.CENTER })
         val gap = View(this); splash.addView(gap, LinearLayout.LayoutParams(1, dp(170)))
         splash.addView(label("Tanah Sehat,\nPanen Meningkat", 20f, 0xFFFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER })
-        splash.addView(label("v1.0.2 · Native Android", 12f, 0xFFDCECE2.toInt(), false).apply {
+        splash.addView(label("v1.0.3 · Native Android", 12f, 0xFFDCECE2.toInt(), false).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(42), 0, 0)
         })
@@ -869,6 +869,7 @@ class MainActivity : AppCompatActivity() {
         parameterRow(body,"EC · total ion terlarut","${SoilScience.fmt(reading.ec)} ${if(reading.ecUnit=="ds")"dS/m" else "µS/cm"}",SoilScience.ecClass(reading,db).label)
         parameterRow(body,"Kelembapan / AWC","${SoilScience.fmt(reading.moisture)} %",SoilScience.moistureClass(reading,farm,db).label)
         parameterRow(body,"Fertility meter",SoilScience.fmt(reading.fertility),"Indeks meter terpisah; bukan indeks kesuburan agronomi")
+        addSuitabilityCard(body, farm, reading)
         val rec=SoilScience.recommendation(farm,reading,db)
         addSection(body,"Rekomendasi Pemupukan",if (SoilScience.isSeasonalCrop(farm.cropCode)) "Dosis acuan per tanaman per siklus tanam; koreksi hanya mengurangi N/P/K" else "Dosis acuan per pohon per tahun; koreksi hanya mengurangi N/P/K")
         if(rec==null){val c=card();c.addView(label("Tabel SOP tidak tersedia untuk kombinasi umur, fase, dan tipe tanah ini.",13f,MUTED,true));c.addView(label("Tidak dilakukan ekstrapolasi dosis. Verifikasi fase tanaman atau rujukan teknis setempat.",12f,MUTED,false));body.addView(c)}
@@ -903,6 +904,7 @@ class MainActivity : AppCompatActivity() {
         val banner=ImageView(this).apply{setImageResource(R.drawable.coconut_banner);scaleType=ImageView.ScaleType.CENTER_CROP;background=rounded(intArrayOf(GREEN,0xFF1D8F5F.toInt()),16);clipToOutline=true}
         body.addView(banner,LinearLayout.LayoutParams(-1,dp(132)))
         body.addView(label("${SoilScience.cropLabel(farm.cropCode,db)} · Umur ${SoilScience.ageDisplay(farm)}",17f,TEXT,true).apply{setPadding(0,dp(12),0,dp(10))})
+        addSuitabilityCard(body, farm, reading)
         val cardDose=card();cardDose.addView(label("✓ Dosis Setelah Koreksi Sensor",15f,GREEN,true))
         if(rec==null)cardDose.addView(label("SOP dosis untuk fase, umur, atau jenis tanah ini tidak tersedia. Aplikasi tidak mengekstrapolasi.",12f,MUTED,false)) else {
             rec.products.forEach{d->val split=rec.splitsPerYear?.let{"${SoilScience.fmt(d.gramsPerTreeYear/it,1)} g × $it aplikasi"}?:"Jadwal berbasis bulan setelah tanam";val kgHa=d.gramsPerTreeYear*farm.population/1000.0;parameterRow(cardDose,d.name,"${SoilScience.fmt(d.gramsPerTreeYear,1)} ${SoilScience.dosePerPlantUnit(farm.cropCode)}","${SoilScience.fmt(kgHa,1)} ${SoilScience.dosePerHaUnit(farm.cropCode)} · ${SoilScience.fmt(kgHa*farm.areaHa,1)} kg total · $split")}
@@ -1643,7 +1645,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderAbout(body: LinearLayout) {
         addPageIntro(body, "Tentang Soil-IntelliSense Agro", "Pangan & Hortikultura")
-        val c = card(); c.addView(label("Soil-IntelliSense Agro v1.0.2 · Native Android", 18f, GREEN, true)); c.addView(label("Aplikasi pemantauan tanah, interpretasi kesuburan, rekomendasi pemupukan, dan pencatatan untuk tanaman pangan dan hortikultura.", 13f, TEXT, false)); c.addView(label("Dibangun untuk mendukung pengamatan lapangan dan penyimpanan data lokal.", 12f, MUTED, false)); body.addView(c)
+        val c = card(); c.addView(label("Soil-IntelliSense Agro v1.0.3 · Native Android", 18f, GREEN, true)); c.addView(label("Aplikasi pemantauan tanah, interpretasi kesuburan, rekomendasi pemupukan, dan pencatatan untuk tanaman pangan dan hortikultura.", 13f, TEXT, false)); c.addView(label("Dibangun untuk mendukung pengamatan lapangan dan penyimpanan data lokal.", 12f, MUTED, false)); body.addView(c)
     }
 
     private fun renderHelp(body: LinearLayout) {
@@ -1668,7 +1670,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(16), dp(20), dp(12), dp(12))
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(10), dp(8), dp(20)); background = rounded(intArrayOf(0xFF0B8A53.toInt(), 0xFF087348.toInt()), 16) }
-        top.addView(label("❧  Soil-IntelliSense Agro", 18f, 0xFFFFFFFF.toInt(), true)); top.addView(label("Native Android · v1.0.2", 11f, 0xFFDDF2E5.toInt(), false)); panel.addView(top)
+        top.addView(label("❧  Soil-IntelliSense Agro", 18f, 0xFFFFFFFF.toInt(), true)); top.addView(label("Native Android · v1.0.3", 11f, 0xFFDDF2E5.toInt(), false)); panel.addView(top)
         val drawerItems = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val items = listOf(
             "⌂" to ("Beranda" to Screen.HOME), "◎" to ("Pengukuran" to Screen.MEASURE),
@@ -2550,7 +2552,17 @@ class MainActivity : AppCompatActivity() {
             field("pH tanah", "${SoilScience.fmt(reading.ph, 2)} · ${SoilScience.phClass(reading.ph, db).label}")
             field("EC", "${SoilScience.fmt(reading.ec)} ${if (reading.ecUnit == "ds") "dS/m" else "µS/cm"} · ${SoilScience.ecClass(reading, db).label}")
             if (reading.fertility != null) field("Indeks kesuburan meter", "${SoilScience.fmt(reading.fertility)} (indikator bawaan alat; terpisah dari klasifikasi laboratorium)")
-            section("3. Rekomendasi pemupukan")
+            val suitability = CropSuitability.assess(farm, reading, db)
+            section("3. Kelas kesesuaian komoditas (delapan parameter sensor)")
+            field("Kelas akhir", suitability.finalLevel?.let { "${it.code} · ${it.label}" } ?: "Belum dapat ditetapkan (${suitability.assessedCount}/${suitability.totalParameters} parameter terklasifikasi)")
+            field("Kelas sementara", suitability.provisionalLevel?.let { "${it.code} · ${it.label}" } ?: "Belum tersedia")
+            field("Faktor pembatas terberat", suitability.limitingParameters.joinToString(", ").ifBlank { "Belum dapat ditentukan" })
+            suitability.rows.forEach { row ->
+                field(row.name, "${row.valueText} · ${row.level?.let { "${it.code} (${it.label})" } ?: "Belum dapat diklasifikasikan"} · ${row.detail}")
+            }
+            field("Acuan kesesuaian", suitability.source)
+            wrapped(suitability.note)
+            section("4. Rekomendasi pemupukan")
             if (rec == null) {
                 wrapped("Rekomendasi SOP untuk komoditas/fase tanaman ini belum tersedia.")
             } else {
@@ -2561,7 +2573,7 @@ class MainActivity : AppCompatActivity() {
                 field("Dolomit", rec.dolomiteKgPerTree?.let { "${SoilScience.fmt(it, 2)} kg/pohon (asumsi aplikasi piringan)" } ?: if (SoilScience.isSeasonalCrop(farm.cropCode)) "Tidak menggunakan kalkulator piringan; hitung kebutuhan kapur berbasis luas lahan dan uji kebutuhan kapur." else "Tidak dihitung karena data pH tidak tersedia")
                 field("Acuan", rec.source)
             }
-            section("4. Catatan dan batas interpretasi")
+            section("5. Catatan dan batas interpretasi")
             wrapped(reading.note.ifBlank { "Tidak ada catatan lapangan." })
             wrapped("Hasil sensor N, P, K dan EC bersifat indikatif. Rekomendasi ini merupakan alat bantu pengelolaan, bukan pengganti analisis laboratorium tanah/daun dan verifikasi agronomis.")
             wrapped("Estimasi N-total menggunakan asumsi fraksi N-tersedia sebesar 6,3% dari N-total (N-total = N-tersedia / 0,063).")
@@ -2608,6 +2620,33 @@ class MainActivity : AppCompatActivity() {
             val share = Intent(Intent.ACTION_SEND).apply { type = "text/csv"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             startActivity(Intent.createChooser(share, "Bagikan data CSV"))
         } catch (e: Exception) { toast("Ekspor CSV gagal: ${e.message}") }
+    }
+
+    /** Additive S1-S3/N screening card; does not modify existing fertilizer recommendations. */
+    private fun addSuitabilityCard(parent: LinearLayout, farm: FarmRecord, reading: SoilReading) {
+        val assessment = CropSuitability.assess(farm, reading, db)
+        addSection(parent, "Kelas Kesesuaian Komoditas", "Penilaian faktor pembatas maksimum dari parameter sensor yang memiliki kriteria spesifik komoditas")
+        val box = card()
+        val candidate = assessment.provisionalLevel
+        val finalText = assessment.finalLevel?.let { "${it.code} · ${it.label}" }
+            ?: "Belum dapat ditetapkan · ${assessment.assessedCount}/${assessment.totalParameters} parameter memiliki kelas"
+        box.addView(label("Kelas akhir", 12f, MUTED, true))
+        box.addView(label(finalText, 15f, TEXT, true))
+        box.addView(label(
+            if (candidate == null) "Kelas indikatif belum tersedia karena belum ada nilai yang dapat dipadankan."
+            else "Kelas sementara: ${candidate.code} · ${candidate.label} (${assessment.assessedCount}/${assessment.totalParameters} parameter terklasifikasi)",
+            13f, if (candidate == CropSuitability.Level.N) 0xFFB45309.toInt() else GREEN, true
+        ))
+        if (assessment.limitingParameters.isNotEmpty()) {
+            box.addView(label("Faktor pembatas terberat: ${assessment.limitingParameters.joinToString(", ")}", 12f, TEXT, true))
+        }
+        assessment.rows.forEach { row ->
+            parameterRow(box, row.name, row.valueText, row.level?.let { "${it.code} · ${it.label}" } ?: "Belum dapat diklasifikasikan")
+            if (row.detail.isNotBlank()) box.addView(label(row.detail, 10f, MUTED, false).apply { setPadding(dp(8), 0, dp(8), dp(5)) })
+        }
+        box.addView(label("Acuan: ${assessment.source}", 10f, MUTED, false).apply { setPadding(dp(8), dp(5), dp(8), 0) })
+        box.addView(label(assessment.note, 10f, MUTED, false).apply { setPadding(dp(8), dp(4), dp(8), dp(8)) })
+        parent.addView(box)
     }
 
     private fun parameterRow(parent: LinearLayout, title: String, value: String, status: String) {
