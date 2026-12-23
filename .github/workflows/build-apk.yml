@@ -1,1 +1,151 @@
+name: Build Soil-IntelliSense Agro Android v1.0.2
 
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ANDROID_COMPILE_SDK: '35'
+  ANDROID_BUILD_TOOLS: '35.0.0'
+  GRADLE_VERSION: '8.9'
+  KOTLIN_COMPILER_VERSION: '2.1.21'
+
+concurrency:
+  group: soil-intellisense-agro-android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compile and verify native APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # This repository advertises SHA-256 Git object IDs. GitHub Actions
+      # checkout initializes a SHA-1 client repo and fails with
+      # "mismatched algorithms: client sha1; server sha256".
+      # Download the public source archive instead; no Git object negotiation.
+      - name: Download source archive from main
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="$RUNNER_TEMP/soil-intellisense-agro-main.zip"
+          EXTRACT="$RUNNER_TEMP/soil-intellisense-source"
+          mkdir -p "$EXTRACT"
+          curl --fail --location --silent --show-error \
+            --retry 4 --retry-all-errors --retry-delay 3 \
+            "https://codeload.github.com/${GITHUB_REPOSITORY}/zip/refs/heads/main" \
+            --output "$ARCHIVE"
+          test -s "$ARCHIVE"
+          unzip -q "$ARCHIVE" -d "$EXTRACT"
+          mapfile -t ROOTS < <(find "$EXTRACT" -mindepth 1 -maxdepth 1 -type d)
+          test "${#ROOTS[@]}" -eq 1
+          SOURCE_ROOT="${ROOTS[0]}"
+          test -f "$SOURCE_ROOT/settings.gradle.kts"
+          test -f "$SOURCE_ROOT/app/build.gradle.kts"
+          cp -a "$SOURCE_ROOT"/. "$GITHUB_WORKSPACE"/
+          echo "Downloaded source from ${GITHUB_REPOSITORY}:main"
+          echo "Build source directory: $SOURCE_ROOT"
+          test -f "$GITHUB_WORKSPACE/.github/workflows/build-apk.yml"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The standalone protocol test script calls kotlinc directly.
+      - name: Install Kotlin CLI compiler for USB protocol tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          KOTLIN_HOME="$RUNNER_TEMP/kotlin-compiler"
+          KOTLIN_ZIP="$RUNNER_TEMP/kotlin-compiler.zip"
+          curl --fail --location --silent --show-error \
+            --retry 4 --retry-all-errors --retry-delay 3 \
+            "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_COMPILER_VERSION}/kotlin-compiler-${KOTLIN_COMPILER_VERSION}.zip" \
+            --output "$KOTLIN_ZIP"
+          mkdir -p "$KOTLIN_HOME"
+          unzip -q "$KOTLIN_ZIP" -d "$KOTLIN_HOME"
+          test -x "$KOTLIN_HOME/kotlinc/bin/kotlinc"
+          echo "$KOTLIN_HOME/kotlinc/bin" >> "$GITHUB_PATH"
+
+      # Install SDK platform/build-tools separately: semicolon-containing IDs
+      # are not passed through the setup action's multiline package parser.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: platform-tools
+
+      - name: Install Android platform and build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          "$SDKMANAGER" --install "platforms;android-${ANDROID_COMPILE_SDK}" "build-tools;${ANDROID_BUILD_TOOLS}"
+          test -d "$ANDROID_HOME/platforms/android-${ANDROID_COMPILE_SDK}"
+          test -x "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS}/aapt"
+
+      - name: Set up pinned Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Run native source, agronomy, and report archive tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/preflight.py
+          python3 tools/test_agro_identity.py
+          python3 tools/test_crop_groups.py
+          python3 tools/test_planting_math.py
+          python3 tools/test_agronomy.py
+          python3 tools/test_report_archive.py
+          kotlinc -version
+          bash tools/test_soil_meter_protocol.sh
+          bash tools/test_sensor_calibration_math.sh
+
+      - name: Verify toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          gradle --version
+          test -d "$ANDROID_HOME/platforms/android-${ANDROID_COMPILE_SDK}"
+          test -x "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS}/aapt"
+
+      - name: Resolve Android dependencies
+        run: gradle --no-daemon --stacktrace :app:dependencies --configuration debugRuntimeClasspath
+
+      - name: Compile native debug APK
+        run: gradle --no-daemon --stacktrace --warning-mode all clean :app:assembleDebug
+
+      - name: Verify package and publish APK artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS}/aapt" dump badging "$APK" | tee dist-badging.txt
+          grep -q "package: name='id.ac.uns.soilintellisense.agro'" dist-badging.txt
+          grep -Fq "application-label:'Soil-IntelliSense Agro'" dist-badging.txt
+          mkdir -p dist
+          cp "$APK" "dist/Soil-IntelliSense Agro Android v1.0.2.apk"
+          sha256sum "dist/Soil-IntelliSense Agro Android v1.0.2.apk" > dist/SHA256SUMS.txt
+          printf 'Gradle: %s\nAGP: 8.7.2\nKotlin: 2.1.21\nJDK: 17\nCompile SDK: %s\n' \
+            "$GRADLE_VERSION" "$ANDROID_COMPILE_SDK" > dist/BUILD-INFO.txt
+          ls -lh dist
+
+      - name: Upload native APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Soil-IntelliSense-Agro-Android-v1.0.2
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 90
