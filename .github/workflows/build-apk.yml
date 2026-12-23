@@ -1,4 +1,4 @@
-name: Build Soil-IntelliSense Agro Android v1.0.2
+name: Build Soil-IntelliSense Agro Android v1.0.3
 
 on:
   push:
@@ -50,46 +50,6 @@ jobs:
           echo "Downloaded source from ${GITHUB_REPOSITORY}:main"
           echo "Build source directory: $SOURCE_ROOT"
           test -f "$GITHUB_WORKSPACE/.github/workflows/build-apk.yml"
-
-      # Minimal source repair for the misplaced closing brace in
-      # CropReferenceSeed.seedAdditionalHorticulture(). This runs against the
-      # freshly downloaded source before preflight/tests/Gradle compilation.
-      # It does not alter crop data, SOP rates, UI, USB protocol, or EC threshold.
-      - name: Repair Agro agronomy source scope
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-
-          source = Path("app/src/main/java/id/ac/uns/soilintellisense/CropReferenceSeed.kt")
-          if not source.is_file():
-              raise SystemExit(f"Source file not found: {source}")
-
-          content = source.read_text(encoding="utf-8")
-          marker = "    private fun seedClassifications(db: SQLiteDatabase) {"
-          if content.count(marker) != 1:
-              raise SystemExit("Expected exactly one seedClassifications() marker; refusing unsafe edit.")
-
-          lines = content.splitlines()
-          start = next(i for i, line in enumerate(lines) if line == marker)
-          previous_code = next((line.strip() for line in reversed(lines[:start]) if line.strip()), "")
-          if previous_code == "}":
-              print("Source scope already corrected; no change needed.")
-          else:
-              content = content.replace(marker, "    }\n\n" + marker, 1)
-              source.write_text(content, encoding="utf-8")
-              print("Inserted missing closing brace before seedClassifications().")
-
-          # Fail early if the data classes still are not at top-level after the
-          # final brace of CropReferenceSeed.
-          lines = source.read_text(encoding="utf-8").splitlines()
-          start = next(i for i, line in enumerate(lines) if line == marker)
-          previous_code = next((line.strip() for line in reversed(lines[:start]) if line.strip()), "")
-          assert previous_code == "}", "seedAdditionalHorticulture() was not closed"
-          assert any(line == "internal data class CropProfileReference(" for line in lines), "CropProfileReference declaration missing"
-          print("Agro source scope repair verified.")
-          PY
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -150,6 +110,7 @@ jobs:
           kotlinc -version
           bash tools/test_soil_meter_protocol.sh
           bash tools/test_sensor_calibration_math.sh
+          bash tools/test_crop_suitability.sh
 
       - name: Verify toolchain
         shell: bash
@@ -176,8 +137,8 @@ jobs:
           grep -q "package: name='id.ac.uns.soilintellisense.agro'" dist-badging.txt
           grep -Fq "application-label:'Soil-IntelliSense Agro'" dist-badging.txt
           mkdir -p dist
-          cp "$APK" "dist/Soil-IntelliSense Agro Android v1.0.2.apk"
-          sha256sum "dist/Soil-IntelliSense Agro Android v1.0.2.apk" > dist/SHA256SUMS.txt
+          cp "$APK" "dist/Soil-IntelliSense Agro Android v1.0.3.apk"
+          sha256sum "dist/Soil-IntelliSense Agro Android v1.0.3.apk" > dist/SHA256SUMS.txt
           printf 'Gradle: %s\nAGP: 8.7.2\nKotlin: 2.1.21\nJDK: 17\nCompile SDK: %s\n' \
             "$GRADLE_VERSION" "$ANDROID_COMPILE_SDK" > dist/BUILD-INFO.txt
           ls -lh dist
@@ -185,7 +146,7 @@ jobs:
       - name: Upload native APK
         uses: actions/upload-artifact@v4
         with:
-          name: Soil-IntelliSense-Agro-Android-v1.0.2
+          name: Soil-IntelliSense-Agro-Android-v1.0.3
           path: dist/*
           if-no-files-found: error
           retention-days: 90
