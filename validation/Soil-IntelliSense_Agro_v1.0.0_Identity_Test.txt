@@ -1,0 +1,12 @@
+PASS  Agro has unique applicationId
+PASS  Estate applicationId is not used by Agro build
+PASS  app label is Soil-IntelliSense Agro
+PASS  Agro version is 1.0.1
+PASS  Agro has a separate database filename
+PASS  backup uses Agro-specific format marker
+PASS  backup identifies Agro app and schema v7
+PASS  main UI uses Agro display name and version
+PASS  USB permission action is scoped to Agro
+PASS  reminder action is scoped to Agro
+PASS  FileProvider authority follows unique applicationId
+11/11 identity checks passed
